@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sample Room Dashboard</title>
+<meta name="claude:search" content="An interactive dashboard for tracking pending fabric and garment sample requests against their target dates. Upload an Excel or CSV file, then filter with slicers and a timeline to see KPIs, five charts and a list of pending samples. Indigo denim theme; a sample tracker or sample status report.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#171d38;--mute:#5d6280;--bg:#eeeef3;--card:#fff;--line:#dcdde8;--indigo:#1d2857;--blue:#3355b8;--orange:#d98200;--teal:#12907a;--rose:#c0457c;--violet:#7d62c9;--other:#9a9cab;--red:#b42a3a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Barlow,system-ui,sans-serif}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;margin:0;letter-spacing:.02em}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 11px}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--indigo) repeating-linear-gradient(135deg,transparent 0 3px,rgba(255,255,255,.045) 3px 5px);color:#fff;padding:18px 22px 20px;border-bottom:6px solid #fff;box-shadow:0 9px 0 var(--red);display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:9px}
+header h1{font-size:32px;text-transform:uppercase}header p{margin:2px 0 0;color:#c4caea}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.acts button{background:transparent;color:#fff;border:1px dashed #aab3e0}.acts .up{background:var(--orange);border:1px solid var(--orange);color:#171d38;font-weight:600}
+main{padding:14px 16px 40px;max-width:1440px;margin:auto}
+#msg{padding:9px 12px;border-radius:6px;background:#fff6e0;border:1px solid #ecd08a;margin-bottom:12px}
+body.drag main{outline:3px dashed var(--orange)}
+</style>
+<header>
+ <div><h1>Sample Room Dashboard</h1><p id="src">Pending sample requests and target dates</p></div>
+ <div class="acts"><button class="up" id="upBtn">⬆ Upload Excel file</button><button id="resetBtn">Clear all filters</button><input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv" hidden></div>
+</header>
+<main>
+<div id="msg" role="status">Showing <b>made-up demo data</b>. Upload your Excel file (or drag it onto the page) to replace it. Your file is read inside your browser and is not uploaded to a server.</div>
+<style>
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.panel h2{font-size:18px;text-transform:uppercase}.sub{color:var(--mute);font-size:12px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.seg button{border-radius:0;margin-left:-1px;padding:3px 10px}.seg button.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+#tl{display:flex;overflow-x:auto;gap:2px;margin-top:10px;user-select:none;padding-bottom:4px}
+.tk{flex:1 0 50px;border:0;border-radius:4px;padding:0;background:none;text-align:center;font-size:12px}
+.tk .b{height:36px;display:flex;align-items:flex-end;justify-content:center}.tk .b i{width:70%;background:#b9c3e6;border-radius:3px 3px 0 0}
+.tk .t{border-top:4px solid var(--line);padding-top:3px;white-space:nowrap}.tk.on .t{border-color:var(--orange);font-weight:600}.tk.on .b i{background:var(--blue)}
+#tl.has .tk:not(.on){opacity:.45}
+input[type=date],input[type=search],input[type=number]{border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:#fff}
+</style>
+<section class="panel" aria-label="Timeline">
+ <div class="row"><div><h2>Timeline</h2><span class="sub">Click a period, drag or Shift+click for a range</span></div>
+  <div class="row">
+   <span class="seg" id="basis"></span><span class="seg" id="level"></span>
+   <label>From <input type="date" id="from"></label><label>To <input type="date" id="to"></label>
+  </div></div>
+ <div id="tl"></div>
+</section>
+<style>
+#slicers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.sl{padding:8px 10px}.sl h3{font-size:15px;text-transform:uppercase}.sl .x{border:0;padding:0 4px;color:var(--red);font-size:12px}
+.sl input{width:100%;margin:5px 0;font-size:12px}
+.items{max-height:132px;overflow:auto;display:flex;flex-direction:column;gap:3px;margin-top:5px}
+.items button{display:flex;justify-content:space-between;gap:6px;text-align:left;padding:2px 8px;font-size:13px;background:#f5f6fa}
+.items button span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.items button.on{background:var(--blue);color:#fff;border-color:var(--blue)}.items button.zero{opacity:.4}
+</style>
+<div id="slicers"></div>
+<style>
+#kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0}
+.kpi{background:var(--card);border-radius:4px 14px 14px 4px;border:1px solid var(--line);border-left:6px solid var(--c);padding:10px 14px 12px;position:relative}
+.kpi:after{content:"";position:absolute;right:10px;top:10px;width:9px;height:9px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.kpi b{display:block;font:700 38px/1.1 "Barlow Condensed",Barlow,sans-serif}.kpi .l{font-weight:600}.kpi input{width:52px;padding:0 4px}
+@media(max-width:900px){#kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+<div id="kpis"></div>
+<style>
+#tat svg text{font-size:10px}#charts{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.c3{grid-column:span 3}.c2{grid-column:span 2}.c6{grid-column:span 6}
+@media(max-width:900px){.c3,.c2{grid-column:span 6}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin:4px 0 8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+svg{display:block;width:100%;overflow:visible}svg text{font:11px Barlow,sans-serif;fill:var(--mute)}
+.hbar{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;width:100%;border:0;padding:3px 0;text-align:left;background:none}
+.hbar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.track{display:flex;gap:2px;height:14px}.track i{display:block;height:100%}.track i:last-child{border-radius:0 4px 4px 0}
+.hbar.on>span:first-child{font-weight:700;text-decoration:underline}.hbar>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{max-height:250px;overflow:auto}
+.donut{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center}.donut svg{width:170px}.donut .lg{flex:1;min-width:130px}
+.donut .lg button{display:flex;gap:7px;width:100%;border:0;padding:3px 0;background:none;align-items:center}.donut .lg i{width:11px;height:11px;border-radius:2px;flex:none}.donut .lg b{margin-left:auto}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;padding:6px 10px;border-radius:6px;font-size:12px;white-space:pre-line;display:none;z-index:9}
+</style>
+<div id="charts">
+ <section class="panel c6"><h2>1 · Monthly flow</h2><div class="sub">Requests raised and target dates falling in each month</div><div class="legend"><span><i style="background:var(--blue)"></i>Requested</span><span><i style="background:var(--orange)"></i>Target due</span></div><div id="trend"></div></section>
+ <section class="panel c2"><h2>2 · Status mix</h2><div class="sub">Click a status to filter</div><div id="status"></div></section>
+ <section class="panel c2"><h2>3 · By brand</h2><div class="legend"></div><div class="scroll" id="brand"></div></section>
+ <section class="panel c2"><h2>4 · By department</h2><div class="legend"></div><div class="scroll" id="dept"></div></section>
+ <section class="panel c6"><h2>5 · Target date outlook</h2><div class="sub">Pending samples by how late or how soon they are due</div><div id="tat"></div></section>
+</div>
+<style>
+.tbl{margin-top:12px}.tw{overflow:auto;max-height:380px;margin-top:8px}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{position:sticky;top:0;background:#f5f6fa}.late{color:var(--red);font-weight:600}
+</style>
+<section class="panel tbl"><div class="row"><div><h2>Sample register</h2><div class="sub" id="count"></div></div>
+ <div class="row"><input type="search" id="q" placeholder="Search sample no. or article" aria-label="Search sample number or article"><label><input type="checkbox" id="lateOnly"> Overdue only</label></div></div>
+ <div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div></section>
+</main>
+<div id="tip"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const COLS=["SAMPLENO","ARTICLE","FABRIC_NAME","REQUESTDATE","REQUESTBY","BRAND","STATUS","PENDING","DEPNAME","SUBMITDATE"];
+const SL=[["BRAND","Brand"],["DEPNAME","Department"],["STATUS","Status"],["PENDING","Pending"],["REQUESTBY","Requested by"],["FABRIC_NAME","Fabric"]];
+const $=id=>document.getElementById(id), DAY=864e5, MON="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const now=new Date(), TODAY=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/DAY;
+const dt=n=>new Date(n*DAY), iso=n=>n==null?"":dt(n).toISOString().slice(0,10), dn=(y,m,d)=>Date.UTC(y,m,d)/DAY;
+const show=n=>n==null?"":dt(n).getUTCDate()+"-"+MON[dt(n).getUTCMonth()]+"-"+dt(n).getUTCFullYear();
+let DATA=[], F={}, basis="REQ", level="Month", range=null, anchor=null, dragging=false, soon=7;
+
+/* ---------- parsing ---------- */
+function parseDate(v,mdy){
+ if(typeof v==="number") return v>20000&&v<80000?Math.floor(v)-25569:null;
+ const s=String(v).trim(); let m,y,mo,d;
+ if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/)){y=+m[1];mo=+m[2]-1;d=+m[3]}
+ else if(m=s.match(/^(\d{1,2})[-\/. ]([A-Za-z]{3,})[-\/., ]+(\d{2,4})/)){d=+m[1];mo=MON.findIndex(x=>x.toLowerCase()===m[2].slice(0,3).toLowerCase());y=+m[3]}
+ else if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/)){d=+m[mdy?2:1];mo=+m[mdy?1:2]-1;y=+m[3]}
+ else return null;
+ if(y<100)y+=2000;
+ if(mo<0||mo>11||d<1||d>31)return null;
+ const n=dn(y,mo,d); return dt(n).getUTCDate()===d?n:null;
+}
+const norm=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,"");
+function build(objs){
+ let mdy=false,dmy=false;
+ objs.forEach(o=>["REQUESTDATE","SUBMITDATE"].forEach(k=>{const m=String(o[k]).match(/^\s*(\d{1,2})[\/.-](\d{1,2})[\/.-]\d/);if(m){if(+m[2]>12)mdy=true;if(+m[1]>12)dmy=true}}));
+ return objs.map(o=>{
+  const r={}; COLS.forEach(k=>r[k]=String(o[k]??"").trim()||"(blank)");
+  r.req=parseDate(o.REQUESTDATE,mdy&&!dmy); r.sub=parseDate(o.SUBMITDATE,mdy&&!dmy);
+  r.left=r.sub==null?null:r.sub-TODAY;
+  r.age=r.req==null?null:Math.max(0,TODAY-r.req);
+  return r;
+ });
+}
+function loadFile(file){
+ if(!file)return; const rd=new FileReader();
+ rd.onload=()=>{try{
+  if(!window.XLSX)throw Error("The Excel reader did not load. Check your internet connection and reload.");
+  const wb=XLSX.read(new Uint8Array(rd.result),{type:"array",raw:true});
+  let best=null;
+  wb.SheetNames.forEach(n=>{const g=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:""});
+   g.slice(0,15).forEach((row,i)=>{const h=row.map(norm),hit=COLS.filter(c=>h.includes(norm(c)));if(!best||hit.length>best.hit.length)best={n,g,i,h,hit}})});
+  if(!best||best.hit.length<3)throw Error("Could not find your column headers. Expected: "+COLS.join(", "));
+  const objs=best.g.slice(best.i+1).filter(r=>r.some(v=>String(v).trim()!=="")).map(r=>Object.fromEntries(COLS.map(c=>[c,r[best.h.indexOf(norm(c))]??""])));
+  if(!objs.length)throw Error("The sheet has headers but no data rows.");
+  DATA=build(objs); reset();
+  const miss=COLS.filter(c=>!best.hit.includes(c)), bad=DATA.filter(r=>r.req==null).length;
+  $("src").textContent=file.name+" · sheet “"+best.n+"” · "+DATA.length.toLocaleString()+" rows";
+  $("msg").textContent="Loaded your file."+(miss.length?" Missing columns: "+miss.join(", ")+".":"")+(bad?" "+bad+" rows have no readable request date.":"");
+  render();
+ }catch(e){$("msg").textContent="Could not load the file. "+e.message}};
+ rd.readAsArrayBuffer(file);
+}
+function demo(){
+ let s=7;const R=n=>(s=(s*16807)%2147483647)%n, P=a=>a[R(a.length)];
+ return build(Array.from({length:160},(_,i)=>{
+  const q=TODAY-R(75), due=R(20)?q+7+R(45):null;
+  const dept=P(["Sampling","Sampling","Dyeing","Weaving","Finishing","Lab"]);
+  return {SAMPLENO:"SMP-"+(1001+i),ARTICLE:"ART-"+(200+R(90)),FABRIC_NAME:P(["Cotton Twill","Denim 10oz","Poplin","Canvas","Oxford","Satin","Corduroy"]),REQUESTDATE:iso(q),REQUESTBY:P(["Ayesha","Bilal","Hamza","Sana","Usman"]),BRAND:P(["Brand A","Brand A","Brand B","Brand C","Brand D","Brand E"]),STATUS:P(["In Process","In Process","In Process","Awaiting Fabric","On Hold","New"]),PENDING:P(["Yarn","Dyeing","Weaving","Approval"]),DEPNAME:dept,SUBMITDATE:iso(due)}
+ }));
+}
+
+/* ---------- filtering ---------- */
+const dkey=()=>basis==="REQ"?"req":"sub";
+function filtered(skip){
+ const q=$("q").value.trim().toLowerCase();
+ return DATA.filter(r=>{
+  for(const [k] of SL) if(k!==skip&&F[k]?.size&&!F[k].has(r[k]))return false;
+  if(q&&!(r.SAMPLENO+" "+r.ARTICLE).toLowerCase().includes(q))return false;
+  if(skip!=="date"&&range){const d=r[dkey()];if(d==null||d<range[0]||d>range[1])return false}
+  return true;
+ });
+}
+const count=(rows,f)=>rows.reduce((m,r)=>{const k=f(r);if(k!=null)m.set(k,(m.get(k)||0)+1);return m},new Map());
+function toggle(k,v){const s=F[k]||(F[k]=new Set);s.has(v)?s.delete(v):s.add(v);render()}
+function reset(){F={};range=null;anchor=null;$("q").value="";document.querySelectorAll(".sl input").forEach(e=>e.value="")}
+
+/* ---------- controls ---------- */
+function period(n){const d=dt(n),y=d.getUTCFullYear(),m=d.getUTCMonth();
+ if(level==="Year")return[dn(y,0,1),dn(y+1,0,1)-1,""+y];
+ if(level==="Quarter"){const q=m-m%3;return[dn(y,q,1),dn(y,q+3,1)-1,"Q"+(q/3+1)+" "+String(y).slice(2)]}
+ if(level==="Month")return[dn(y,m,1),dn(y,m+1,1)-1,MON[m]+" "+String(y).slice(2)];
+ return[n,n,d.getUTCDate()+" "+MON[m]];
+}
+function timeline(){
+ const all=DATA.map(r=>r[dkey()]).filter(v=>v!=null), el=$("tl");
+ if(!all.length){el.innerHTML='<span class="sub">No readable dates.</span>';return}
+ let lo=all.reduce((a,b)=>Math.min(a,b)),hi=all.reduce((a,b)=>Math.max(a,b));
+ if(level==="Day")lo=Math.max(lo,hi-730);
+ const c=count(filtered("date"),r=>r[dkey()]==null?null:period(r[dkey()])[0]), P=[];
+ for(let n=period(lo)[0];n<=hi;){const p=period(n);P.push(p);n=p[1]+1}
+ const max=Math.max(1,...c.values()), left=el.scrollLeft;
+ el.className=range?"has":"";
+ el.innerHTML=P.map(p=>{const on=range&&p[1]>=range[0]&&p[0]<=range[1];
+  return `<button class="tk${on?" on":""}" data-a="${p[0]}" data-b="${p[1]}" data-tip="${p[2]}: ${c.get(p[0])||0} samples" aria-pressed="${!!on}"><div class="b"><i style="height:${(c.get(p[0])||0)/max*100}%"></i></div><div class="t">${p[2]}</div></button>`}).join("");
+ el.scrollLeft=el.dataset.k===basis+level?left:el.scrollWidth; el.dataset.k=basis+level;
+}
+function seg(id,opts,cur){$(id).innerHTML=opts.map(([v,l])=>`<button data-v="${v}" class="${v===cur?"on":""}">${l}</button>`).join("")}
+function slicers(){
+ if(!$("slicers").children.length)$("slicers").innerHTML=SL.map(([k,l])=>`<div class="panel sl" data-k="${k}"><div class="row"><h3>${l}</h3><button class="x">Clear</button></div><input type="search" placeholder="Find…" aria-label="Find in ${l}"><div class="items"></div></div>`).join("");
+ document.querySelectorAll(".sl").forEach(box=>{
+  const k=box.dataset.k, c=count(filtered(k),r=>r[k]), q=box.querySelector("input").value.toLowerCase(), list=box.querySelector(".items"), top=list.scrollTop;
+  const vals=[...new Set(DATA.map(r=>r[k]))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  list.innerHTML=vals.filter(v=>v.toLowerCase().includes(q)).slice(0,300).map(v=>`<button data-v="${esc(v)}" class="${F[k]?.has(v)?"on":c.get(v)?"":"zero"}" title="${esc(v)}"><span>${esc(v)}</span><span>${c.get(v)||0}</span></button>`).join("");
+  list.scrollTop=top; box.querySelector(".x").style.visibility=F[k]?.size?"visible":"hidden";
+ });
+}
+
+/* ---------- visuals ---------- */
+const STATE=[["late","red","Overdue"],["soon","orange","Due soon"],["ok","blue","Due later"],["none","other","No target date"]];
+const state=r=>r.left==null?"none":r.left<0?"late":r.left<=soon?"soon":"ok";
+const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):"–";
+function kpis(rows){
+ const over=rows.filter(r=>state(r)==="late"), near=rows.filter(r=>state(r)==="soon"), dated=rows.filter(r=>r.left!=null);
+ const card=(c,l,v,s)=>`<div class="kpi" style="--c:var(--${c})"><span class="l">${l}</span><b>${v}</b><span class="sub">${s}</span></div>`;
+ $("kpis").innerHTML=card("indigo","Pending samples",rows.length.toLocaleString(),(rows.length-dated.length)+" without a target date")
+ +card("red","Overdue",over.length.toLocaleString(),(dated.length?Math.round(over.length/dated.length*100):0)+"% of dated samples")
+ +card("orange","Due soon",near.length.toLocaleString(),`today to next <input type="number" id="soon" min="0" value="${soon}" aria-label="Due soon within days"> days`)
+ +card("blue","Avg pending age",avg(rows.filter(r=>r.age!=null).map(r=>r.age)),"days since request")
+ +card("violet","Avg days overdue",avg(over.map(r=>-r.left)),"across overdue samples");
+}
+const none='<p class="sub">No data for these filters.</p>';
+function axis(w,h,max){let s="";for(let i=0;i<=4;i++){const y=h-24-(h-40)*i/4;s+=`<line x1="34" x2="${w}" y1="${y}" y2="${y}" stroke="#e6e7ef"/><text x="28" y="${y+4}" text-anchor="end">${Math.round(max*i/4)}</text>`}return s}
+const nice=v=>Math.max(4,Math.ceil(v/4)*4);
+function trend(rows){
+ const M=n=>{const d=dt(n);return d.getUTCFullYear()*12+d.getUTCMonth()};
+ const a=count(rows,r=>r.req==null?null:M(r.req)), b=count(rows,r=>r.sub==null?null:M(r.sub));
+ const keys=[...a.keys(),...b.keys()]; if(!keys.length){$("trend").innerHTML=none;return}
+ const lo=Math.min(...keys),hi=Math.max(...keys),n=hi-lo+1,w=Math.max(300,$("trend").clientWidth),h=230,max=nice(Math.max(...a.values(),...b.values()));
+ const x=i=>n===1?(w+34)/2:46+i*(w-70)/(n-1), y=v=>h-24-(h-40)*v/max, every=Math.ceil(n/((w-60)/52));
+ let s=axis(w,h,max), dots="", hit="";
+ [[a,"var(--blue)"],[b,"var(--orange)"]].forEach(([m,c])=>{const pts=Array.from({length:n},(_,i)=>[x(i),y(m.get(lo+i)||0)]);
+  s+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${c}" stroke-width="2"/>`;dots+=pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${c}" stroke="#fff" stroke-width="2"/>`).join("")});
+ for(let i=0;i<n;i++){const m=(lo+i)%12,lab=MON[m]+" "+String(Math.floor((lo+i)/12)).slice(2),bw=n===1?w-34:(w-70)/(n-1);
+  if(i%every===0)s+=`<text x="${x(i)}" y="${h-6}" text-anchor="middle">${lab}</text>`;
+  hit+=`<rect x="${x(i)-bw/2}" y="10" width="${bw}" height="${h-34}" fill="transparent" data-tip="${lab}&#10;Requested: ${a.get(lo+i)||0}&#10;Target due: ${b.get(lo+i)||0}"/>`}
+ $("trend").innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Requests and target dates by month">${s}${dots}${hit}</svg>`;
+}
+let colorOf={};
+function donut(rows){
+ const c=count(rows,r=>r.STATUS), total=rows.length; if(!total){$("status").innerHTML=none;return}
+ const items=[...c].filter(([k])=>colorOf[k]).sort((a,b)=>b[1]-a[1]), other=total-items.reduce((a,x)=>a+x[1],0);
+ if(other)items.push(["Other",other]);
+ let off=0;const C=2*Math.PI*60;
+ const arcs=items.map(([k,v])=>{const len=v/total*C,el=`<circle cx="80" cy="80" r="60" fill="none" stroke="${colorOf[k]||"var(--other)"}" stroke-width="28" stroke-dasharray="${Math.max(.5,len-(items.length>1?2:0))} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)" data-tip="${esc(k)}: ${v} (${Math.round(v/total*100)}%)"/>`;off+=len;return el}).join("");
+ $("status").innerHTML=`<div class="donut"><svg viewBox="0 0 160 160">${arcs}<text x="80" y="84" text-anchor="middle" style="font:700 28px 'Barlow Condensed';fill:var(--ink)">${total}</text><text x="80" y="100" text-anchor="middle">samples</text></svg><div class="lg">${items.map(([k,v])=>`<button ${k==="Other"&&other?"disabled":`data-f="STATUS" data-v="${esc(k)}"`} style="opacity:${F.STATUS?.size&&!F.STATUS.has(k)?.4:1}"><i style="background:${colorOf[k]||"var(--other)"}"></i><span>${esc(k)}</span><b>${v}</b></button>`).join("")}</div></div>`;
+}
+function bars(id,k,rows){
+ const m=new Map;rows.forEach(r=>{const o=m.get(r[k])||{late:0,soon:0,ok:0,none:0,n:0};o[state(r)]++;o.n++;m.set(r[k],o)});
+ const L=[...m].sort((a,b)=>b[1].n-a[1].n), max=L[0]?.[1].n||1, parts=STATE;
+ $(id).previousElementSibling.innerHTML=parts.map(p=>`<span><i style="background:var(--${p[1]})"></i>${p[2]}</span>`).join("");
+ $(id).innerHTML=L.map(([name,o])=>`<button class="hbar${F[k]?.has(name)?" on":""}" data-f="${k}" data-v="${esc(name)}" data-tip="${esc(name)}&#10;${parts.map(p=>p[2]+": "+o[p[0]]).join("&#10;")}"><span>${esc(name)}</span><span class="track">${parts.filter(p=>o[p[0]]).map(p=>`<i style="width:${o[p[0]]/max*100}%;background:var(--${p[1]})"></i>`).join("")}</span><span>${o.n}</span></button>`).join("")||none;
+}
+function tat(rows){
+ const B=[["Over 30d late",-1e9,-31,"red"],["8–30d late",-30,-8,"red"],["1–7d late",-7,-1,"red"],["Next 7 days",0,7,"orange"],["In 8–30 days",8,30,"blue"],["After 30 days",31,1e9,"blue"]];
+ const v=B.map(b=>rows.filter(r=>r.left!=null&&r.left>=b[1]&&r.left<=b[2]).length), tot=v.reduce((a,b)=>a+b,0);
+ if(!tot){$("tat").innerHTML=none;return}
+ const w=Math.max(300,$("tat").clientWidth),h=200,max=nice(Math.max(...v)),step=(w-40)/B.length,bw=Math.min(70,step*.6);
+ $("tat").innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Pending samples by target date">${axis(w,h,max)}${B.map((b,i)=>{const cx=40+step*i+step/2,bh=(h-40)*v[i]/max,y=h-24-bh,r=Math.min(4,bh);
+  return `<path d="M${cx-bw/2} ${h-24}V${y+r}q0 ${-r} ${r} ${-r}h${bw-2*r}q${r} 0 ${r} ${r}V${h-24}z" fill="var(--${b[3]})" data-tip="${b[0]}: ${v[i]} (${Math.round(v[i]/tot*100)}%)"/><text x="${cx}" y="${y-5}" text-anchor="middle">${v[i]}</text><text x="${cx}" y="${h-7}" text-anchor="middle">${b[0]}</text>`}).join("")}</svg>`;
+}
+const HEAD=["Sample no.","Article","Fabric","Requested","By","Brand","Status","Pending","Department","Target date","Age (days)","Due"];
+const cells=r=>[r.SAMPLENO,r.ARTICLE,r.FABRIC_NAME,show(r.req),r.REQUESTBY,r.BRAND,r.STATUS,r.PENDING,r.DEPNAME,show(r.sub),r.age??"",r.left==null?"No date":r.left<0?-r.left+"d overdue":r.left===0?"Today":"in "+r.left+"d"];
+let listed=[];
+function table(rows){
+ listed=($("lateOnly").checked?rows.filter(r=>state(r)==="late"):rows.slice()).sort((a,b)=>(a.left??1e9)-(b.left??1e9)||(b.age??0)-(a.age??0));
+ $("th").innerHTML=HEAD.map(h=>`<th>${h}</th>`).join("");
+ $("tb").innerHTML=listed.slice(0,500).map(r=>`<tr>${cells(r).map((v,i)=>`<td class="${i===11&&r.left<0?"late":""}">${esc(v)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="12">No samples match.</td></tr>`;
+ $("count").textContent=listed.length.toLocaleString()+" samples"+(listed.length>500?", first 500 shown":"")+" · most overdue first";
+}
+addEventListener("claude:export",e=>e.detail.setRows("#tb",listed.map(r=>Object.fromEntries(cells(r).map((v,i)=>[HEAD[i],String(v)])))));
+
+function render(){
+ // status colours are fixed per file, so filtering never repaints them
+ const top=[...count(DATA,r=>r.STATUS)].sort((a,b)=>b[1]-a[1]).slice(0,5), pal=["blue","orange","teal","violet","rose"];
+ colorOf=Object.fromEntries(top.map(([k],i)=>[k,`var(--${pal[i]})`]));
+ seg("basis",[["REQ","Request date"],["SUB","Target date"]],basis);
+ seg("level",["Year","Quarter","Month","Day"].map(v=>[v,v]),level);
+ $("from").value=range&&range[0]>0?iso(range[0]):"";$("to").value=range&&range[1]<1e6?iso(range[1]):"";
+ $("tip").style.display="none";
+ const rows=filtered();
+ timeline();slicers();kpis(rows);trend(rows);donut(filtered("STATUS"));bars("brand","BRAND",filtered("BRAND"));bars("dept","DEPNAME",filtered("DEPNAME"));tat(rows);table(rows);
+}
+
+/* ---------- events ---------- */
+$("upBtn").onclick=()=>$("file").click();
+$("file").onchange=e=>{loadFile(e.target.files[0]);e.target.value=""};
+addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("drag")});
+addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("drag")});
+addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("drag");loadFile(e.dataTransfer.files[0])});
+$("resetBtn").onclick=()=>{reset();render()};
+$("basis").onclick=e=>{const v=e.target.dataset.v;if(v){basis=v;range=null;render()}};
+$("level").onclick=e=>{const v=e.target.dataset.v;if(v){level=v;anchor=null;render()}};
+$("from").onchange=$("to").onchange=()=>{const a=parseDate($("from").value),b=parseDate($("to").value);range=a==null&&b==null?null:[a??0,b??1e6];anchor=null;render()};
+function pick(t,extend){const a=+t.dataset.a,b=+t.dataset.b;
+ if(extend&&anchor)range=[Math.min(anchor[0],a),Math.max(anchor[1],b)];
+ else{range=range&&range[0]===a&&range[1]===b?null:[a,b];anchor=[a,b]}
+ render()}
+$("tl").onpointerdown=e=>{const t=e.target.closest(".tk");if(t&&e.pointerType==="mouse"){dragging=true;pick(t,e.shiftKey)}};
+$("tl").onclick=e=>{const t=e.target.closest(".tk");if(t&&(e.detail===0||e.pointerType!=="mouse"))pick(t,e.shiftKey)};
+$("tl").onpointerover=e=>{const t=e.target.closest(".tk");if(t&&dragging&&e.buttons)pick(t,true)};
+addEventListener("pointerup",()=>dragging=false);
+$("slicers").onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.closest(".sl").dataset.k;if(b.classList.contains("x")){F[k]=new Set;render()}else toggle(k,b.dataset.v)};
+$("slicers").oninput=slicers;
+$("charts").onclick=e=>{const b=e.target.closest("[data-f]");if(b)toggle(b.dataset.f,b.dataset.v)};
+$("kpis").onchange=e=>{if(e.target.id==="soon"){soon=Math.max(0,+e.target.value||0);render()}};
+$("q").oninput=render;$("lateOnly").onchange=render;
+addEventListener("pointermove",e=>{const t=e.target.closest?.("[data-tip]"),tip=$("tip");if(!t){tip.style.display="none";return}
+ tip.textContent=t.dataset.tip;tip.style.display="block";tip.style.left=Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=(e.clientY+14)+"px"});
+let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(render,150)});
+DATA=demo();render();
+</script>
+</body>
+</html>
